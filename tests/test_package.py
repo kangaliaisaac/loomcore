@@ -29,7 +29,9 @@ def test_each_name_is_the_object_it_stands_for() -> None:
 
 
 def test_dir_lists_the_public_names() -> None:
-    assert set(loomcore.__all__) <= set(dir(loomcore))
+    names = dir(loomcore)
+    assert set(loomcore.__all__) <= set(names)
+    assert {"__name__", "__doc__"} <= set(names)  # the module's own are kept
 
 
 def test_the_names_a_type_checker_sees_are_the_names_served() -> None:

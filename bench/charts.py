@@ -83,8 +83,10 @@ def rounded_points(
     """The corners and curve controls of a bar from 0 to `top`, rounded at the top.
 
     The rounding never takes more than the bar has: a short or empty bar stays above
-    the baseline and inside its own width.
+    the baseline and inside its own width. A negative `top` is a bug in the caller.
     """
+    if top < 0:
+        raise ValueError(f"a bar cannot be shorter than nothing: top={top}")
     rx, ry = min(rx, (x1 - x0) / 2), min(ry, top)
     return [
         (x0, 0.0),

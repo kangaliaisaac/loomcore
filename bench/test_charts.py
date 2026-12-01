@@ -4,6 +4,7 @@ import re
 import tomllib
 from pathlib import Path
 
+import pytest
 from charts import (
     DARK,
     LIGHT,
@@ -57,10 +58,16 @@ def test_the_charts_ask_for_the_system_sans_and_not_only_the_measuring_font() ->
 
 def test_a_short_or_empty_bar_stays_above_the_baseline_and_inside_its_width() -> None:
     for top in (0.0, 3.0, 201.0):
-        vertices = rounded_points(0, 1, top, 0.6, 7.7)
+        vertices = rounded_points(0, 1, top, 0.8, 7.7)
         assert min(y for _, y in vertices) >= 0.0
         assert max(y for _, y in vertices) <= top
         assert all(0.0 <= x <= 1.0 for x, _ in vertices)
+        assert sorted({x for x, _ in vertices}) == [0.0, 0.5, 1.0]  # rx capped at half
+
+
+def test_a_bar_below_the_baseline_is_refused() -> None:
+    with pytest.raises(ValueError, match="shorter than nothing"):
+        rounded_points(0, 1, -1.0, 0.6, 7.7)
 
 
 def test_the_readme_shows_both_charts_with_their_numbers_and_version() -> None:

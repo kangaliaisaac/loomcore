@@ -28,6 +28,10 @@ def test_each_name_is_the_object_it_stands_for() -> None:
     assert isinstance(loomcore.finish, types.ModuleType)  # a module, by design
 
 
+def test_dir_lists_the_public_names() -> None:
+    assert set(loomcore.__all__) <= set(dir(loomcore))
+
+
 def test_the_names_a_type_checker_sees_are_the_names_served() -> None:
     source = Path(loomcore.__file__ or "").read_text(encoding="utf-8")
     block = next(

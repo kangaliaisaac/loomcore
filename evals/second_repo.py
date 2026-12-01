@@ -7,6 +7,7 @@ scripted model with the real clocks, and reads the persisted log back.
 """
 
 import tempfile
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
 
@@ -36,21 +37,27 @@ from loomcore import (
 MODEL = "claude-sonnet-5-5"
 
 
-CALLS: list[tuple[str, int, int]] = []  # what the registry ran, in order
+Call = tuple[str, int, int]
 
 
-def multiply(a: int, b: int) -> str:
-    """Multiply two whole numbers."""
-    CALLS.append(("multiply", a, b))
-    return str(a * b)
+def arithmetic(calls: list[Call]) -> tuple[Callable[..., str], Callable[..., str]]:
+    """The two tools, each noting its call in `calls` so the run can be checked."""
+
+    def multiply(a: int, b: int) -> str:
+        """Multiply two whole numbers."""
+        calls.append(("multiply", a, b))
+        return str(a * b)
+
+    def add(a: int, b: int) -> str:
+        """Add two whole numbers."""
+        calls.append(("add", a, b))
+        return str(a + b)
+
+    return multiply, add
 
 
-def add(a: int, b: int) -> str:
-    """Add two whole numbers."""
-    CALLS.append(("add", a, b))
-    return str(a + b)
-
-
+# Not shared with examples/hello_agent.py: this file runs against the installed wheel
+# alone, so it keeps its own copy of the scripted-reply helper.
 def reply(n: int, name: str, **args: JsonValue) -> dict[str, JsonValue]:
     return {
         "id": f"msg_{n}",
@@ -86,8 +93,9 @@ def run(root: Path) -> None:
     work = root / "work"  # what the tools can reach; the logs stay outside it
     work.mkdir()
     kit = tool_kit(work)
-    kit.registry.register(multiply, read_only=True)
-    kit.registry.register(add, read_only=True)
+    calls: list[Call] = []  # what the registry ran, in order
+    for tool in arithmetic(calls):
+        kit.registry.register(tool, read_only=True)
     prompt = build_prompt(
         PromptParts(
             role="You do arithmetic with the tools you are given.",
@@ -113,7 +121,7 @@ def run(root: Path) -> None:
     assert state.finished == "finished" and state.turns == 3, state
     # The scripted model finishes with "50" whatever the tools return, so check the
     # tools themselves: each ran with the model's input, and its result is in the log.
-    assert CALLS == [("multiply", 6, 7), ("add", 42, 8)], CALLS
+    assert calls == [("multiply", 6, 7), ("add", 42, 8)], calls
     done = {e.tool_use_id: e for e in events if e.kind == "tool_completed"}
     assert [(done[i].ok, done[i].content) for i in ("t1", "t2")] == [
         (True, "42"),
